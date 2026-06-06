@@ -35,7 +35,8 @@ export function parseCalendarMarkdown(markdown: string): CalendarRenderData {
   }
 
   const configuredMonth = data.calendar?.month;
-  const month = configuredMonth || events[0]?.date.slice(0, 7) || currentMonth();
+  const month =
+    configuredMonth || events[0]?.date.slice(0, 7) || currentMonth();
   return { events, month };
 }
 

@@ -27,7 +27,8 @@ html = html.replace(
 if (scripts.length > 0) {
   html = html.replace(
     "</body>",
-    () => `${scripts.map((js) => `<script>${js}</script>`).join("\n")}\n</body>`,
+    () =>
+      `${scripts.map((js) => `<script>${js}</script>`).join("\n")}\n</body>`,
   );
 }
 

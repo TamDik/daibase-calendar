@@ -1,0 +1,52 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { buildCalendarDays, parseCalendarMarkdown } from "./calendar";
+
+describe("parseCalendarMarkdown", () => {
+  it("parses supported event formats and configured month", () => {
+    const result = parseCalendarMarkdown(`---
+daibase.view: calendar
+calendar:
+  month: "2026-06"
+---
+
+- 2026-06-04 14:00 Product review
+* [2026-06-12] Release
+2026-06-21`);
+
+    expect(result).toEqual({
+      month: "2026-06",
+      events: [
+        { date: "2026-06-04", time: "14:00", title: "Product review" },
+        { date: "2026-06-12", time: "", title: "Release" },
+        { date: "2026-06-21", time: "", title: "Untitled" },
+      ],
+    });
+  });
+
+  it("uses the first event month when no month is configured", () => {
+    expect(parseCalendarMarkdown("- 2027-03-10 Planning").month).toBe(
+      "2027-03",
+    );
+  });
+
+  it("uses the current month when there are no events", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2028, 8, 15));
+
+    expect(parseCalendarMarkdown("No dated items").month).toBe("2028-09");
+
+    vi.useRealTimers();
+  });
+});
+
+describe("buildCalendarDays", () => {
+  it("returns a six-week Sunday-first grid", () => {
+    const days = buildCalendarDays("2026-06");
+
+    expect(days).toHaveLength(42);
+    expect(days[0]).toMatchObject({ iso: "2026-05-31", inMonth: false });
+    expect(days[1]).toMatchObject({ iso: "2026-06-01", inMonth: true });
+    expect(days[41]).toMatchObject({ iso: "2026-07-11", inMonth: false });
+  });
+});

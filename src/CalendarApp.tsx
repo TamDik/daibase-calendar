@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { buildCalendarDays, parseCalendarMarkdown, type CalendarEvent } from "./calendar";
+import {
+  buildCalendarDays,
+  parseCalendarMarkdown,
+  type CalendarEvent,
+} from "./calendar";
 import "./styles.css";
 
 const fallbackContent = `---
@@ -29,7 +33,10 @@ type DaibaseRenderMessage = {
 
 export function CalendarApp() {
   const [markdown, setMarkdown] = useState(fallbackContent);
-  const { events, month } = useMemo(() => parseCalendarMarkdown(markdown), [markdown]);
+  const { events, month } = useMemo(
+    () => parseCalendarMarkdown(markdown),
+    [markdown],
+  );
   const days = useMemo(() => buildCalendarDays(month), [month]);
   const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
   const title = useMemo(() => formatMonthTitle(month), [month]);
@@ -70,12 +77,21 @@ export function CalendarApp() {
             </div>
           ))}
           {days.map((day) => (
-            <article className={day.inMonth ? "day" : "day day-muted"} key={day.iso}>
+            <article
+              className={day.inMonth ? "day" : "day day-muted"}
+              key={day.iso}
+            >
               <span className="day-number">{day.date.getDate()}</span>
               <ol className="event-list">
                 {(eventsByDate.get(day.iso) ?? []).map((event) => (
-                  <li className="event" key={`${event.date}:${event.time}:${event.title}`} title={event.title}>
-                    {event.time ? <span className="event-time">{event.time}</span> : null}
+                  <li
+                    className="event"
+                    key={`${event.date}:${event.time}:${event.title}`}
+                    title={event.title}
+                  >
+                    {event.time ? (
+                      <span className="event-time">{event.time}</span>
+                    ) : null}
                     {event.title}
                   </li>
                 ))}
@@ -98,7 +114,8 @@ function groupEventsByDate(events: CalendarEvent[]) {
 
 function formatMonthTitle(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
-    new Date(year, monthNumber - 1, 1),
-  );
+  return new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, monthNumber - 1, 1));
 }
