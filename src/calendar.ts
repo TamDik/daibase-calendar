@@ -51,18 +51,38 @@ export function removeCalendarEvent(
   markdown: string,
   eventToRemove: CalendarEvent,
 ): string {
+  return replaceCalendarEventLine(markdown, eventToRemove, null);
+}
+
+export function updateCalendarEvent(
+  markdown: string,
+  currentEvent: CalendarEvent,
+  nextEvent: CalendarEvent,
+): string {
+  return replaceCalendarEventLine(markdown, currentEvent, nextEvent);
+}
+
+function replaceCalendarEventLine(
+  markdown: string,
+  currentEvent: CalendarEvent,
+  nextEvent: CalendarEvent | null,
+): string {
   const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
   const lines = markdown.split(/\r?\n/);
   const lineIndex = lines.findIndex((line) => {
     const event = parseCalendarEventLine(line);
-    return event ? sameCalendarEvent(event, eventToRemove) : false;
+    return event ? sameCalendarEvent(event, currentEvent) : false;
   });
 
   if (lineIndex === -1) {
     return markdown;
   }
 
-  lines.splice(lineIndex, 1);
+  if (nextEvent) {
+    lines[lineIndex] = formatCalendarEventLine(nextEvent);
+  } else {
+    lines.splice(lineIndex, 1);
+  }
   return lines.join(newline);
 }
 
@@ -153,6 +173,11 @@ function sameCalendarEvent(left: CalendarEvent, right: CalendarEvent) {
     left.time === right.time &&
     left.title === right.title
   );
+}
+
+function formatCalendarEventLine(event: CalendarEvent) {
+  const time = event.time ? ` ${event.time}` : "";
+  return `- ${event.date}${time} ${event.title.trim()}`;
 }
 
 function isoDate(date: Date) {

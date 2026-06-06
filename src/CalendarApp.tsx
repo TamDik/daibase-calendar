@@ -22,6 +22,7 @@ import {
   parseCalendarMarkdown,
   removeCalendarEvent,
   type CalendarEvent,
+  updateCalendarEvent,
 } from "./calendar";
 import { getPluginHost } from "./host";
 
@@ -56,9 +57,7 @@ export function CalendarApp() {
   const [time, setTime] = useState("");
   const [eventTitle, setEventTitle] = useState("");
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [eventToDelete, setEventToDelete] = useState<CalendarEvent | null>(
-    null,
-  );
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [isReadOnly, setIsReadOnly] = useState(false);
@@ -117,7 +116,10 @@ export function CalendarApp() {
       return;
     }
 
-    const nextMarkdown = appendCalendarEvent(markdown, { date, time, title });
+    const nextEvent = { date, time, title };
+    const nextMarkdown = editingEvent
+      ? updateCalendarEvent(markdown, editingEvent, nextEvent)
+      : appendCalendarEvent(markdown, nextEvent);
     setIsSaving(true);
     setSaveError("");
 
@@ -126,6 +128,7 @@ export function CalendarApp() {
       setMarkdown(nextMarkdown);
       setEventTitle("");
       setTime("");
+      setEditingEvent(null);
       setIsEditorOpen(false);
     } catch (error) {
       setSaveError(
@@ -143,6 +146,19 @@ export function CalendarApp() {
     setDate(selectedDate);
     setTime("");
     setEventTitle("");
+    setEditingEvent(null);
+    setSaveError("");
+    setIsEditorOpen(true);
+  }
+
+  function openEventEditorForExisting(event: CalendarEvent) {
+    if (isReadOnly) {
+      return;
+    }
+    setDate(event.date);
+    setTime(event.time);
+    setEventTitle(event.title);
+    setEditingEvent(event);
     setSaveError("");
     setIsEditorOpen(true);
   }
@@ -151,10 +167,12 @@ export function CalendarApp() {
     setIsEditorOpen(false);
     setTime("");
     setEventTitle("");
+    setEditingEvent(null);
+    setSaveError("");
   }
 
   async function handleDelete() {
-    if (!eventToDelete) {
+    if (!editingEvent) {
       return;
     }
 
@@ -164,14 +182,15 @@ export function CalendarApp() {
       return;
     }
 
-    const nextMarkdown = removeCalendarEvent(markdown, eventToDelete);
+    const nextMarkdown = removeCalendarEvent(markdown, editingEvent);
     setIsSaving(true);
     setSaveError("");
 
     try {
       await pluginHost.writeCurrentPage(nextMarkdown);
       setMarkdown(nextMarkdown);
-      setEventToDelete(null);
+      setEditingEvent(null);
+      setIsEditorOpen(false);
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : "予定を削除できませんでした。",
@@ -322,10 +341,7 @@ export function CalendarApp() {
                         }
                         size="small"
                         onClick={() => {
-                          if (!isReadOnly) {
-                            setSaveError("");
-                            setEventToDelete(event);
-                          }
+                          openEventEditorForExisting(event);
                         }}
                         sx={{
                           bgcolor: (theme) =>
@@ -359,7 +375,11 @@ export function CalendarApp() {
       <Dialog
         fullWidth
         maxWidth="sm"
-        onClose={closeEventEditor}
+        onClose={() => {
+          if (!isSaving) {
+            closeEventEditor();
+          }
+        }}
         open={isEditorOpen}
       >
         <Box component="form" onSubmit={handleSubmit}>
@@ -380,7 +400,11 @@ export function CalendarApp() {
                 variant="standard"
               />
               <Divider />
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={1.5}
+                sx={{ alignItems: { sm: "center" } }}
+              >
                 <TextField
                   fullWidth
                   label="日付"
@@ -392,10 +416,17 @@ export function CalendarApp() {
                   type="date"
                   value={date}
                 />
+                <Typography
+                  color="text.secondary"
+                  sx={{ display: { xs: "none", sm: "block" } }}
+                >
+                  ·
+                </Typography>
                 <TextField
                   fullWidth
-                  label="時刻"
+                  label="時刻（任意）"
                   onChange={(event) => setTime(event.target.value)}
+                  sx={{ maxWidth: { sm: 200 } }}
                   type="time"
                   value={time}
                 />
@@ -406,66 +437,28 @@ export function CalendarApp() {
               {saveError ? <Alert severity="error">{saveError}</Alert> : null}
             </Stack>
           </DialogContent>
-          <DialogActions>
-            <Button disabled={isSaving} onClick={closeEventEditor}>
-              キャンセル
-            </Button>
-            <Button disabled={isSaving} type="submit" variant="contained">
-              {isSaving ? "保存中..." : "保存"}
-            </Button>
+          <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2 }}>
+            <Box>
+              {editingEvent ? (
+                <Button
+                  color="error"
+                  disabled={isSaving}
+                  onClick={handleDelete}
+                >
+                  {isSaving ? "処理中..." : "削除"}
+                </Button>
+              ) : null}
+            </Box>
+            <Stack direction="row" spacing={1}>
+              <Button disabled={isSaving} onClick={closeEventEditor}>
+                キャンセル
+              </Button>
+              <Button disabled={isSaving} type="submit" variant="contained">
+                {isSaving ? "保存中..." : "保存"}
+              </Button>
+            </Stack>
           </DialogActions>
         </Box>
-      </Dialog>
-
-      <Dialog
-        fullWidth
-        maxWidth="xs"
-        onClose={() => {
-          if (!isSaving) {
-            setEventToDelete(null);
-            setSaveError("");
-          }
-        }}
-        open={eventToDelete !== null}
-      >
-        <DialogContent>
-          <Stack spacing={2}>
-            <Typography component="h2" variant="h6">
-              予定を削除しますか？
-            </Typography>
-            {eventToDelete ? (
-              <Box>
-                <Typography sx={{ fontWeight: 600 }}>
-                  {eventToDelete.title}
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {eventToDelete.date}
-                  {eventToDelete.time ? ` ${eventToDelete.time}` : " 終日"}
-                </Typography>
-              </Box>
-            ) : null}
-            {saveError ? <Alert severity="error">{saveError}</Alert> : null}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            disabled={isSaving}
-            onClick={() => {
-              setEventToDelete(null);
-              setSaveError("");
-            }}
-          >
-            キャンセル
-          </Button>
-          <Button
-            color="error"
-            disabled={isSaving}
-            onClick={handleDelete}
-            variant="contained"
-          >
-            {isSaving ? "削除中..." : "削除"}
-          </Button>
-        </DialogActions>
       </Dialog>
     </Box>
   );

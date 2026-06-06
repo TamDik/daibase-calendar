@@ -5,6 +5,7 @@ import {
   buildCalendarDays,
   parseCalendarMarkdown,
   removeCalendarEvent,
+  updateCalendarEvent,
 } from "./calendar";
 
 describe("parseCalendarMarkdown", () => {
@@ -122,6 +123,35 @@ calendar:
         title: "Planning",
       }),
     ).toBe("- 2026-06-01 Planning");
+  });
+});
+
+describe("updateCalendarEvent", () => {
+  it("replaces the matching event while preserving surrounding Markdown", () => {
+    const markdown =
+      "- 2026-06-01 Planning\nSome notes\n- 2026-06-12 09:30 Release";
+
+    expect(
+      updateCalendarEvent(
+        markdown,
+        { date: "2026-06-01", time: "", title: "Planning" },
+        { date: "2026-06-02", time: "10:00", title: "Team planning" },
+      ),
+    ).toBe(
+      "- 2026-06-02 10:00 Team planning\nSome notes\n- 2026-06-12 09:30 Release",
+    );
+  });
+
+  it("updates only one event when duplicate lines exist", () => {
+    const markdown = "- 2026-06-01 Planning\n- 2026-06-01 Planning";
+
+    expect(
+      updateCalendarEvent(
+        markdown,
+        { date: "2026-06-01", time: "", title: "Planning" },
+        { date: "2026-06-01", time: "", title: "Updated" },
+      ),
+    ).toBe("- 2026-06-01 Updated\n- 2026-06-01 Planning");
   });
 });
 
