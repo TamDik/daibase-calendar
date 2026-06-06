@@ -4,6 +4,7 @@ import {
   appendCalendarEvent,
   buildCalendarDays,
   parseCalendarMarkdown,
+  removeCalendarEvent,
 } from "./calendar";
 
 describe("parseCalendarMarkdown", () => {
@@ -84,6 +85,43 @@ describe("appendCalendarEvent", () => {
         title: " Retrospective ",
       }),
     ).toBe("- 2026-06-21 Retrospective");
+  });
+});
+
+describe("removeCalendarEvent", () => {
+  it("removes the matching event line without changing other content", () => {
+    const markdown = `---
+calendar:
+  month: 2026-06
+---
+
+- 2026-06-04 14:00 Product review
+- [2026-06-21] Retrospective`;
+
+    expect(
+      removeCalendarEvent(markdown, {
+        date: "2026-06-21",
+        time: "",
+        title: "Retrospective",
+      }),
+    ).toBe(`---
+calendar:
+  month: 2026-06
+---
+
+- 2026-06-04 14:00 Product review`);
+  });
+
+  it("removes only one event when duplicate lines exist", () => {
+    const markdown = "- 2026-06-01 Planning\n- 2026-06-01 Planning";
+
+    expect(
+      removeCalendarEvent(markdown, {
+        date: "2026-06-01",
+        time: "",
+        title: "Planning",
+      }),
+    ).toBe("- 2026-06-01 Planning");
   });
 });
 

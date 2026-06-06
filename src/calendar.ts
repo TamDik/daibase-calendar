@@ -23,15 +23,10 @@ export function parseCalendarMarkdown(markdown: string): CalendarRenderData {
   const events: CalendarEvent[] = [];
 
   for (const line of body.split(/\r?\n/)) {
-    const match = line.match(eventPattern);
-    if (!match) {
-      continue;
+    const event = parseCalendarEventLine(line);
+    if (event) {
+      events.push(event);
     }
-
-    const date = match[1] || match[2];
-    const time = match[3] ?? "";
-    const title = (match[4] || "Untitled").trim();
-    events.push({ date, time, title });
   }
 
   const configuredMonth = data.calendar?.month;
@@ -50,6 +45,25 @@ export function appendCalendarEvent(
     markdown.length === 0 || markdown.endsWith("\n") ? "" : "\n";
 
   return `${markdown}${separator}${line}`;
+}
+
+export function removeCalendarEvent(
+  markdown: string,
+  eventToRemove: CalendarEvent,
+): string {
+  const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
+  const lines = markdown.split(/\r?\n/);
+  const lineIndex = lines.findIndex((line) => {
+    const event = parseCalendarEventLine(line);
+    return event ? sameCalendarEvent(event, eventToRemove) : false;
+  });
+
+  if (lineIndex === -1) {
+    return markdown;
+  }
+
+  lines.splice(lineIndex, 1);
+  return lines.join(newline);
 }
 
 export function buildCalendarDays(month: string): CalendarDay[] {
@@ -118,6 +132,27 @@ function parseFrontmatter(markdown: string): {
 function currentMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function parseCalendarEventLine(line: string): CalendarEvent | null {
+  const match = line.match(eventPattern);
+  if (!match) {
+    return null;
+  }
+
+  return {
+    date: match[1] || match[2],
+    time: match[3] ?? "",
+    title: (match[4] || "Untitled").trim(),
+  };
+}
+
+function sameCalendarEvent(left: CalendarEvent, right: CalendarEvent) {
+  return (
+    left.date === right.date &&
+    left.time === right.time &&
+    left.title === right.title
+  );
 }
 
 function isoDate(date: Date) {
