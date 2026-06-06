@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "com.daibase.calendar-react",
+  "name": "Calendar React",
+  "version": "0.3.0",
+  "description": "Markdown page items with dates as a month calendar in a Plugin Host page view.",
+  "main": "dist/index.html",
+  "contributions": [
+    {
+      "kind": "pageView",
+      "id": "calendar",
+      "name": "Calendar",
+      "slot": "main",
+      "match": {
+        "frontmatter": {
+          "daibase.view": "calendar"
+        }
+      },
+      "view": {
+        "kind": "custom"
+      },
+      "activation": {
+        "autoOpen": true
+      }
+    }
+  ],
+  "permissions": ["page-read", "page-write", "location-open"]
+}
