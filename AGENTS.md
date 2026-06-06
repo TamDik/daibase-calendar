@@ -2,7 +2,7 @@
 
 ## プロジェクト構成
 
-このリポジトリは、Markdown の日付付きリストを月間表示する Daibase 向け React プラグインです。アプリ本体は `src/` にあり、`CalendarApp.tsx` が表示、`calendar.ts` が Markdown 解析と日付計算、`styles.css` がスタイルを担当します。`main.tsx` はエントリーポイントです。プラグイン定義は `manifest.json`、利用例は `examples/calendar.md` にあります。`scripts/inline-dist.mjs` は Vite の出力を単一の `dist/index.html` にまとめます。生成物の `dist/` は直接編集しないでください。
+このリポジトリは、Markdown の日付付きリストを月間表示する Daibase 向け React プラグインです。アプリ本体は `src/` にあり、`CalendarApp.tsx` が表示、`calendar.ts` が Markdown 解析と日付計算を担当します。`main.tsx` はエントリーポイントと MUI テーマを定義します。プラグイン定義は `manifest.json`、利用例は `examples/calendar.md` にあります。`scripts/inline-dist.mjs` は Vite の出力を単一の `dist/index.html` にまとめます。生成物の `dist/` は直接編集しないでください。
 
 ## ビルド・開発コマンド
 
@@ -19,7 +19,7 @@
 
 ## コーディング規約
 
-TypeScript/TSX は 2 スペースでインデントし、セミコロンとダブルクォートを使用します。React コンポーネントと型は `PascalCase`、関数・変数は `camelCase`、CSS クラスは `kebab-case` にします。既存の責務分離を保ち、解析・日付処理は `calendar.ts`、UI 状態と描画は React コンポーネントに配置してください。書式は Prettier、静的解析は ESLint に従い、必要に応じて `pnpm format` で修正します。
+TypeScript/TSX は 2 スペースでインデントし、セミコロンとダブルクォートを使用します。React コンポーネントと型は `PascalCase`、関数・変数は `camelCase` にします。UI は MUI コンポーネントを優先し、スタイルはテーマまたは `sx` に配置してください。既存の責務分離を保ち、解析・日付処理は `calendar.ts`、UI 状態と描画は React コンポーネントに配置します。書式は Prettier、静的解析は ESLint に従い、必要に応じて `pnpm format` で修正します。
 
 ## テスト方針
 
