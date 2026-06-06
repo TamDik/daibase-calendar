@@ -1,4 +1,8 @@
 export type PluginHostApi = {
+  readCurrentPage?(): Promise<{
+    content?: string;
+    isReadOnly?: boolean;
+  }>;
   writeCurrentPage(content: string): Promise<void>;
 };
 

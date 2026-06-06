@@ -67,6 +67,11 @@ export function CalendarApp() {
   const title = useMemo(() => formatMonthTitle(month), [month]);
 
   useEffect(() => {
+    const applyPageContent = (content: string) => {
+      setMarkdown(content);
+      setDate(`${parseCalendarMarkdown(content).month}-01`);
+      setSaveError("");
+    };
     const handleMessage = (event: MessageEvent<DaibaseRenderMessage>) => {
       if (event.data?.type !== "daibase:render") {
         return;
@@ -74,14 +79,24 @@ export function CalendarApp() {
 
       const content = event.data.context?.page?.content;
       if (typeof content === "string") {
-        setMarkdown(content);
-        setDate(`${parseCalendarMarkdown(content).month}-01`);
-        setSaveError("");
+        applyPageContent(content);
       }
       setIsReadOnly(event.data.context?.page?.isReadOnly === true);
     };
 
     window.addEventListener("message", handleMessage);
+    const pluginHost = getPluginHost();
+    void pluginHost
+      ?.readCurrentPage?.()
+      .then((page) => {
+        if (typeof page.content === "string") {
+          applyPageContent(page.content);
+        }
+        setIsReadOnly(page.isReadOnly === true);
+      })
+      .catch(() => {
+        // 初期 render message を受け取れない環境でも fallback 表示を継続します。
+      });
     return () => window.removeEventListener("message", handleMessage);
   }, []);
 
@@ -187,12 +202,9 @@ export function CalendarApp() {
         ))}
         {days.map((day, index) => {
           return (
-            <ButtonBase
-              aria-label={`${day.iso}に予定を追加`}
+            <Box
               component="article"
-              disabled={isReadOnly}
               key={day.iso}
-              onClick={() => openEventEditor(day.iso)}
               sx={{
                 aspectRatio: { xs: "auto", sm: "1 / 0.82" },
                 bgcolor: day.inMonth ? "background.paper" : "grey.50",
@@ -206,6 +218,7 @@ export function CalendarApp() {
                 minHeight: { xs: 84, sm: 110 },
                 overflow: "hidden",
                 p: { xs: 0.5, sm: 1 },
+                position: "relative",
                 textAlign: "left",
                 width: "100%",
                 "&:hover": {
@@ -213,6 +226,16 @@ export function CalendarApp() {
                 },
               }}
             >
+              <ButtonBase
+                aria-label={`${day.iso}に予定を追加`}
+                disabled={isReadOnly}
+                onClick={() => openEventEditor(day.iso)}
+                sx={{
+                  inset: 0,
+                  position: "absolute",
+                  zIndex: 0,
+                }}
+              />
               <Box
                 sx={{
                   alignItems: "center",
@@ -224,7 +247,10 @@ export function CalendarApp() {
                   minWidth: 28,
                   ml: "auto",
                   p: 0,
+                  pointerEvents: "none",
+                  position: "relative",
                   width: 28,
+                  zIndex: 1,
                 }}
               >
                 {day.date.getDate()}
@@ -232,7 +258,14 @@ export function CalendarApp() {
               <Stack
                 component="ol"
                 spacing={0.5}
-                sx={{ listStyle: "none", m: 0, p: 0 }}
+                sx={{
+                  listStyle: "none",
+                  m: 0,
+                  p: 0,
+                  pointerEvents: "none",
+                  position: "relative",
+                  zIndex: 1,
+                }}
               >
                 {(eventsByDate.get(day.iso) ?? []).map((event) => (
                   <Box
@@ -292,7 +325,7 @@ export function CalendarApp() {
                   </Box>
                 ))}
               </Stack>
-            </ButtonBase>
+            </Box>
           );
         })}
       </Box>

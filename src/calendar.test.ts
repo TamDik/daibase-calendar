@@ -28,6 +28,27 @@ calendar:
     });
   });
 
+  it("parses an earlier date appended after later events", () => {
+    const result = parseCalendarMarkdown(`---
+daibase.view: calendar
+calendar:
+  month: 2026-06
+---
+
+- 2026-06-04 14:00 Product review
+- 2026-06-10 Team planning
+- 2026-06-12 Release notes
+- [2026-06-21] Retrospective
+- 2026-06-28 Archive monthly notes
+- 2026-06-01 Aaa`);
+
+    expect(result.events).toContainEqual({
+      date: "2026-06-01",
+      time: "",
+      title: "Aaa",
+    });
+  });
+
   it("uses the first event month when no month is configured", () => {
     expect(parseCalendarMarkdown("- 2027-03-10 Planning").month).toBe(
       "2027-03",
