@@ -40,6 +40,18 @@ export function parseCalendarMarkdown(markdown: string): CalendarRenderData {
   return { events, month };
 }
 
+export function appendCalendarEvent(
+  markdown: string,
+  event: CalendarEvent,
+): string {
+  const time = event.time ? ` ${event.time}` : "";
+  const line = `- ${event.date}${time} ${event.title.trim()}`;
+  const separator =
+    markdown.length === 0 || markdown.endsWith("\n") ? "" : "\n";
+
+  return `${markdown}${separator}${line}`;
+}
+
 export function buildCalendarDays(month: string): CalendarDay[] {
   const [year, monthNumber] = month.split("-").map(Number);
   const first = new Date(year, monthNumber - 1, 1);

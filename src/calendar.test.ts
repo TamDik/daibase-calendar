@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildCalendarDays, parseCalendarMarkdown } from "./calendar";
+import {
+  appendCalendarEvent,
+  buildCalendarDays,
+  parseCalendarMarkdown,
+} from "./calendar";
 
 describe("parseCalendarMarkdown", () => {
   it("parses supported event formats and configured month", () => {
@@ -37,6 +41,28 @@ calendar:
     expect(parseCalendarMarkdown("No dated items").month).toBe("2028-09");
 
     vi.useRealTimers();
+  });
+});
+
+describe("appendCalendarEvent", () => {
+  it("appends an event with a time to existing Markdown", () => {
+    expect(
+      appendCalendarEvent("- 2026-06-01 Planning", {
+        date: "2026-06-12",
+        time: "09:30",
+        title: "Release",
+      }),
+    ).toBe("- 2026-06-01 Planning\n- 2026-06-12 09:30 Release");
+  });
+
+  it("does not add an extra blank line or time when they are unnecessary", () => {
+    expect(
+      appendCalendarEvent("", {
+        date: "2026-06-21",
+        time: "",
+        title: " Retrospective ",
+      }),
+    ).toBe("- 2026-06-21 Retrospective");
   });
 });
 
