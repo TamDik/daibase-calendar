@@ -1,13 +1,13 @@
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Alert,
   Box,
   Button,
+  ButtonBase,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
   Divider,
-  Paper,
   Stack,
   TextField,
   Tooltip,
@@ -22,6 +22,7 @@ import {
   parseCalendarMarkdown,
   type CalendarEvent,
 } from "./calendar";
+import { getPluginHost } from "./host";
 
 const fallbackContent = `---
 daibase.view: calendar
@@ -53,8 +54,9 @@ export function CalendarApp() {
   const [date, setDate] = useState(`${fallbackMonth}-01`);
   const [time, setTime] = useState("");
   const [eventTitle, setEventTitle] = useState("");
-  const [hasLocalChanges, setHasLocalChanges] = useState(false);
-  const [copyStatus, setCopyStatus] = useState("");
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [isReadOnly, setIsReadOnly] = useState(false);
   const { events, month } = useMemo(
     () => parseCalendarMarkdown(markdown),
@@ -74,8 +76,7 @@ export function CalendarApp() {
       if (typeof content === "string") {
         setMarkdown(content);
         setDate(`${parseCalendarMarkdown(content).month}-01`);
-        setHasLocalChanges(false);
-        setCopyStatus("");
+        setSaveError("");
       }
       setIsReadOnly(event.data.context?.page?.isReadOnly === true);
     };
@@ -84,31 +85,53 @@ export function CalendarApp() {
     return () => window.removeEventListener("message", handleMessage);
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = eventTitle.trim();
     if (!date || !title) {
       return;
     }
 
-    setMarkdown((currentMarkdown) =>
-      appendCalendarEvent(currentMarkdown, { date, time, title }),
-    );
-    setEventTitle("");
-    setTime("");
-    setHasLocalChanges(true);
-    setCopyStatus("");
+    const pluginHost = getPluginHost();
+    if (!pluginHost) {
+      setSaveError("Plugin Host APIを利用できないため、予定を保存できません。");
+      return;
+    }
+
+    const nextMarkdown = appendCalendarEvent(markdown, { date, time, title });
+    setIsSaving(true);
+    setSaveError("");
+
+    try {
+      await pluginHost.writeCurrentPage(nextMarkdown);
+      setMarkdown(nextMarkdown);
+      setEventTitle("");
+      setTime("");
+      setIsEditorOpen(false);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error ? error.message : "予定を保存できませんでした。",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  async function copyMarkdown() {
-    try {
-      await navigator.clipboard.writeText(markdown);
-      setCopyStatus("Markdownをコピーしました。");
-    } catch {
-      setCopyStatus(
-        "コピーできませんでした。ブラウザの権限を確認してください。",
-      );
+  function openEventEditor(selectedDate: string) {
+    if (isReadOnly) {
+      return;
     }
+    setDate(selectedDate);
+    setTime("");
+    setEventTitle("");
+    setSaveError("");
+    setIsEditorOpen(true);
+  }
+
+  function closeEventEditor() {
+    setIsEditorOpen(false);
+    setTime("");
+    setEventTitle("");
   }
 
   return (
@@ -125,144 +148,17 @@ export function CalendarApp() {
           <Typography component="h1" variant="h5">
             {title}
           </Typography>
-          <Typography color="text.secondary" variant="body2">
-            Markdown の予定を月間表示
-          </Typography>
         </Box>
         <Chip label={`${events.length} 件`} size="small" variant="outlined" />
       </Stack>
 
       <Divider sx={{ my: 2 }} />
 
-      <Paper
-        aria-labelledby="event-editor-title"
-        component="section"
-        elevation={0}
-        sx={{ bgcolor: "grey.50", border: 1, borderColor: "divider", p: 2 }}
-      >
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.5}
-          sx={{
-            alignItems: { xs: "stretch", sm: "flex-start" },
-            justifyContent: "space-between",
-          }}
-        >
-          <Box>
-            <Typography
-              component="h2"
-              id="event-editor-title"
-              variant="subtitle1"
-            >
-              予定を追加
-            </Typography>
-            <Typography color="text.secondary" variant="caption">
-              日付セルを選択するか、日付を直接入力してください。
-            </Typography>
-          </Box>
-          {hasLocalChanges ? (
-            <Button onClick={copyMarkdown} size="small" variant="outlined">
-              Markdownをコピー
-            </Button>
-          ) : null}
-        </Stack>
-
-        <Box
-          component="form"
-          onSubmit={handleSubmit}
-          sx={{
-            alignItems: "start",
-            display: "grid",
-            gap: 1.25,
-            gridTemplateColumns: {
-              xs: "1fr",
-              sm: "1fr 1fr",
-              md: "150px 130px minmax(180px, 1fr) auto",
-            },
-            mt: 2,
-          }}
-        >
-          <TextField
-            label="日付"
-            onChange={(event) => setDate(event.target.value)}
-            required
-            size="small"
-            slotProps={{ htmlInput: { max: "9999-12-31", min: "0001-01-01" } }}
-            type="date"
-            value={date}
-          />
-          <TextField
-            label="時刻（任意）"
-            onChange={(event) => setTime(event.target.value)}
-            size="small"
-            type="time"
-            value={time}
-          />
-          <TextField
-            label="タイトル"
-            onChange={(event) => setEventTitle(event.target.value)}
-            placeholder="例: 計画ミーティング"
-            required
-            size="small"
-            sx={{ gridColumn: { xs: "auto", sm: "1 / -1", md: "auto" } }}
-            value={eventTitle}
-          />
-          <Button
-            sx={{
-              gridColumn: { xs: "auto", sm: "1 / -1", md: "auto" },
-              minHeight: 40,
-            }}
-            type="submit"
-            variant="contained"
-          >
-            追加
-          </Button>
-        </Box>
-
-        {hasLocalChanges ? (
-          <Stack spacing={1.25} sx={{ mt: 2 }}>
-            <Alert severity="warning" variant="outlined">
-              この追加はまだページに保存されていません。Markdownをコピーして編集画面へ反映してください。
-            </Alert>
-            <Accordion disableGutters elevation={0} variant="outlined">
-              <AccordionSummary>
-                <Typography variant="body2">更新後のMarkdownを表示</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <TextField
-                  aria-label="更新後のMarkdown"
-                  fullWidth
-                  multiline
-                  onFocus={(event) => event.currentTarget.select()}
-                  slotProps={{
-                    htmlInput: {
-                      readOnly: true,
-                      style: {
-                        fontFamily:
-                          'ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace',
-                      },
-                    },
-                  }}
-                  value={markdown}
-                />
-              </AccordionDetails>
-            </Accordion>
-          </Stack>
-        ) : isReadOnly ? (
-          <Alert severity="info" sx={{ mt: 2 }} variant="outlined">
-            このページは読み取り専用です。
-          </Alert>
-        ) : null}
-
-        {copyStatus ? (
-          <Alert
-            severity={copyStatus.startsWith("Markdown") ? "success" : "error"}
-            sx={{ mt: 2 }}
-          >
-            {copyStatus}
-          </Alert>
-        ) : null}
-      </Paper>
+      {isReadOnly ? (
+        <Alert severity="info" variant="outlined">
+          このページは読み取り専用です。
+        </Alert>
+      ) : null}
 
       {events.length === 0 ? (
         <Alert severity="info" sx={{ mt: 2 }} variant="outlined">
@@ -290,34 +186,36 @@ export function CalendarApp() {
           </Typography>
         ))}
         {days.map((day, index) => {
-          const isSelected = date === day.iso;
           return (
-            <Box
+            <ButtonBase
+              aria-label={`${day.iso}に予定を追加`}
               component="article"
+              disabled={isReadOnly}
               key={day.iso}
+              onClick={() => openEventEditor(day.iso)}
               sx={{
                 aspectRatio: { xs: "auto", sm: "1 / 0.82" },
                 bgcolor: day.inMonth ? "background.paper" : "grey.50",
                 borderBottom: index >= 35 ? 1 : 0,
-                borderColor: isSelected ? "primary.main" : "divider",
+                borderColor: "divider",
                 borderLeft: 1,
                 borderRight: index % 7 === 6 ? 1 : 0,
                 borderTop: 1,
-                boxShadow: isSelected
-                  ? (theme) => `inset 0 0 0 2px ${theme.palette.primary.main}`
-                  : "none",
                 color: day.inMonth ? "text.primary" : "text.disabled",
+                display: "block",
                 minHeight: { xs: 84, sm: 110 },
                 overflow: "hidden",
                 p: { xs: 0.5, sm: 1 },
+                textAlign: "left",
+                width: "100%",
+                "&:hover": {
+                  bgcolor: day.inMonth ? "action.hover" : "grey.100",
+                },
               }}
             >
-              <Button
-                aria-label={`${day.iso}を予定の日付に設定`}
-                color="inherit"
-                onClick={() => setDate(day.iso)}
-                size="small"
+              <Box
                 sx={{
+                  alignItems: "center",
                   borderRadius: "50%",
                   display: "flex",
                   fontSize: "0.75rem",
@@ -330,7 +228,7 @@ export function CalendarApp() {
                 }}
               >
                 {day.date.getDate()}
-              </Button>
+              </Box>
               <Stack
                 component="ol"
                 spacing={0.5}
@@ -394,10 +292,71 @@ export function CalendarApp() {
                   </Box>
                 ))}
               </Stack>
-            </Box>
+            </ButtonBase>
           );
         })}
       </Box>
+
+      <Dialog
+        fullWidth
+        maxWidth="sm"
+        onClose={closeEventEditor}
+        open={isEditorOpen}
+      >
+        <Box component="form" onSubmit={handleSubmit}>
+          <DialogContent sx={{ pt: 3 }}>
+            <Stack spacing={2.5}>
+              <TextField
+                autoFocus
+                fullWidth
+                onChange={(event) => setEventTitle(event.target.value)}
+                placeholder="タイトルを追加"
+                required
+                slotProps={{
+                  htmlInput: {
+                    style: { fontSize: "1.25rem", fontWeight: 500 },
+                  },
+                }}
+                value={eventTitle}
+                variant="standard"
+              />
+              <Divider />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField
+                  fullWidth
+                  label="日付"
+                  onChange={(event) => setDate(event.target.value)}
+                  required
+                  slotProps={{
+                    htmlInput: { max: "9999-12-31", min: "0001-01-01" },
+                  }}
+                  type="date"
+                  value={date}
+                />
+                <TextField
+                  fullWidth
+                  label="時刻"
+                  onChange={(event) => setTime(event.target.value)}
+                  type="time"
+                  value={time}
+                />
+              </Stack>
+              <Typography color="text.secondary" variant="caption">
+                時刻を指定しない場合は終日の予定として追加されます。
+              </Typography>
+              {saveError ? <Alert severity="error">{saveError}</Alert> : null}
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={isSaving} onClick={closeEventEditor}>
+              キャンセル
+            </Button>
+            <Button disabled={isSaving} type="submit" variant="contained">
+              {isSaving ? "保存中..." : "保存"}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
     </Box>
   );
 }

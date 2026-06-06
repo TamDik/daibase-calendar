@@ -24,5 +24,5 @@
       }
     }
   ],
-  "permissions": ["page-read", "location-open"]
+  "permissions": ["page-read", "page-write", "location-open"]
 }
